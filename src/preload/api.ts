@@ -21,6 +21,12 @@ const api = {
   data: { export: () => invoke('data.export'), import: () => invoke('data.import') },
   app: { info: () => invoke('app.info'), log: (level: string, message: string) => invoke('app.log', level, message) },
   quick: { close: () => invoke('quick.close') },
+  serviceGate: {
+    status: () => invoke('sg.status'),
+    connect: () => invoke('sg.connect'),
+    sync: () => invoke('sg.sync'),
+    disconnect: () => invoke('sg.disconnect'),
+  },
   onTasksChanged: (cb: (tasks: unknown) => void) => on('tasks.changed', cb),
   onFocusTask: (cb: (p: unknown) => void) => on('ui.focusTask', cb),
   onMissed: (cb: (p: unknown) => void) => on('ui.missed', cb),

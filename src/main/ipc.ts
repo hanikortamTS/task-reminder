@@ -40,6 +40,12 @@ export interface IpcDeps {
   exportData: () => Promise<{ path: string; count: number } | null>;
   importData: () => Promise<{ count: number } | null>;
   closeQuick: () => void;
+  serviceGate: {
+    status: () => unknown;
+    connect: () => Promise<unknown>;
+    syncNow: () => Promise<unknown>;
+    disconnect: () => unknown;
+  };
   log: (level: 'info' | 'warn' | 'error', message: string) => void;
 }
 
@@ -76,6 +82,10 @@ export function registerIpc(d: IpcDeps): void {
   );
   ipcMain.handle('app.info', () => wrap(d.info));
   ipcMain.handle('quick.close', () => wrap(d.closeQuick));
+  ipcMain.handle('sg.status', () => wrap(d.serviceGate.status));
+  ipcMain.handle('sg.connect', () => wrap(d.serviceGate.connect));
+  ipcMain.handle('sg.sync', () => wrap(d.serviceGate.syncNow));
+  ipcMain.handle('sg.disconnect', () => wrap(d.serviceGate.disconnect));
   ipcMain.handle('app.log', (_e, level: unknown, message: unknown) =>
     wrap(() => {
       const r = parseOrThrow(logEntry, { level, message });

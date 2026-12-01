@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Settings } from '../../core/types';
 import { api, unwrap, type AppInfo } from '../api';
 import { ReminderEditor } from './ReminderEditor';
+import { ServiceGatePanel } from './ServiceGatePanel';
 
 export function SettingsView({ info }: { info: AppInfo | null }) {
   const [s, setS] = useState<Settings | null>(null);
@@ -36,6 +37,7 @@ export function SettingsView({ info }: { info: AppInfo | null }) {
         <span>Default reminders for new tasks</span>
         <ReminderEditor offsets={s.defaultOffsets} onChange={(o) => void set({ defaultOffsets: o })} />
       </div>
+      <ServiceGatePanel />
       <div className="field">
         <span>Your data</span>
         <div className="actions">

@@ -48,6 +48,15 @@ export const taskSchema: z.ZodType<Task> = z.object({
   createdAt: isoInstant,
   updatedAt: isoInstant,
   completedAt: isoInstant.nullable(),
+  source: z
+    .object({
+      system: z.literal('servicegate'),
+      remoteId: z.string().min(1).max(200),
+      project: z.string().max(300).nullable(),
+      remoteStatus: z.string().max(60),
+      remoteDue: z.string().max(60).nullable(),
+    })
+    .optional(),
 });
 
 export const taskFileSchema = z.object({ version: z.literal(1), tasks: z.array(taskSchema) });

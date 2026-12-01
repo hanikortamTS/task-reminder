@@ -1,6 +1,6 @@
 {
   "name": "task-reminder",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A simple personal task reminder for Windows that lives in the system tray.",
   "main": "dist/main/index.js",
   "scripts": {
@@ -21,6 +21,7 @@
   "license": "UNLICENSED",
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@playwright/test": "^1.63.0",
     "@types/node": "^22.20.7",
     "@types/react": "^18.3.32",
