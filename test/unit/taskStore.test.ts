@@ -113,3 +113,20 @@ describe('TaskStore', () => {
     expect(s.get(t.id).firedReminders).toEqual(['k']);
   });
 });
+
+describe('TaskStore.applyRemote (v1.1 Service Gate)', () => {
+  it('adds synced tasks, writes only on change, and keeps the source through a reload', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trsg-store-'));
+    const s = new TaskStore(dir, () => [30]);
+    s.load();
+    const remote = [{ id: 'r1', title: 'From SG', due: '2026-12-06', priority: 'high', status: 'open', project: 'PRJ-1', ownerId: null, ownerName: null }];
+    expect(s.applyRemote(remote)).toEqual({ added: 1, updated: 0, closed: 0 });
+    const before = fs.statSync(s.file).mtimeMs;
+    expect(s.applyRemote(remote)).toEqual({ added: 0, updated: 0, closed: 0 });
+    expect(fs.statSync(s.file).mtimeMs).toBe(before);
+    const again = new TaskStore(dir);
+    again.load();
+    expect(again.list()[0]).toMatchObject({ title: 'From SG', priority: true, reminderOffsets: [30], source: { remoteId: 'r1', project: 'PRJ-1' } });
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});

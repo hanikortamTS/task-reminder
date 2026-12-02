@@ -13,7 +13,8 @@ A small personal task reminder for Windows. It lives in the system tray, lets yo
 - Tray icon with a red badge counting overdue + due-within-the-hour tasks, and a "Due now" banner in the app. Pause reminders for 1 hour from the tray.
 - Search (`/`) over titles and notes.
 - Settings: start with Windows, default reminders for new tasks, Export / Import.
-- Data in `%APPDATA%\TaskReminder\tasks.json` with automatic backup and recovery. No account, no internet.
+- **Service Gate sync (v1.1):** Settings → *Connect Service Gate* signs in once in your browser (OAuth, read-only) and adds the tasks assigned to you in Service Gate, with their due dates, every 15 minutes. Synced tasks carry an `SG · PRJ-…` tag.
+- Data in `%APPDATA%\TaskReminder\tasks.json` with automatic backup and recovery. No account. The only network use is the optional Service Gate sync.
 - Keyboard: `N` new, `/` search, `↑/↓` move, `Space` done, `Del` delete, `Esc` close.
 
 ## Install

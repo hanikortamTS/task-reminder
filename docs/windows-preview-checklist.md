@@ -19,3 +19,8 @@ Please run these on your PC and tell me which ones fail. Each line names the sto
 15. [ ] Open `%APPDATA%\TaskReminder\logs\main.log` → it has a "start v1.0.0" line and no task titles. (Admin Guide)
 
 If notifications don't appear: check Focus Assist / Do not disturb and *Settings → System → Notifications → Task Reminder*.
+
+## v1.1: Service Gate sync
+16. [ ] Settings → **Connect Service Gate** → your browser opens the Service Gate sign-in page. Sign in and approve → the browser says "Task Reminder is connected", and Settings says "Connected. N open tasks from Service Gate".
+17. [ ] Upcoming/Today now show your open Service Gate tasks (e.g. "PO 9200000071 items 70 and 90") with an **SG · PRJ-…** tag and a 17:00 deadline on the due date.
+18. [ ] Close a task in Service Gate, then Settings → **Sync now** → it moves to Done here.

@@ -169,7 +169,7 @@ test('US-014: the quick-add box saves with Enter and closes with Esc', async () 
 });
 
 test('US-016: export and import from Settings; an invalid file changes nothing', async () => {
-  seed([{ title: 'Keep me' }, { title: 'And me', deadline: inMin(600) }]);
+  seed([{ title: 'Keep me' }, { title: 'And me', deadline: inMin(2 * 24 * 60) }]);
   const page = await launch();
   await page.getByTestId('nav-settings').click();
   const out = path.join(dataDir, 'backup.json');

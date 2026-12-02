@@ -1,5 +1,5 @@
 /** App shell — HLD-001 / LLD-001 (SR-005, SR-006, SR-010, SR-012, SR-014). */
-import { app, BrowserWindow, dialog, globalShortcut, powerMonitor } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, powerMonitor, safeStorage, shell } from 'electron';
 import * as path from 'node:path';
 import { TaskStore } from '../core/taskStore';
 import { SettingsStore } from '../core/settingsStore';
@@ -13,6 +13,10 @@ import { Notifier } from './notifier';
 import { AppTray } from './tray';
 import { registerIpc } from './ipc';
 import { appIcon } from './icons';
+import { ServiceGateAuth, type Secret } from './serviceGateAuth';
+import { ServiceGateSync } from './serviceGateSync';
+import { readSyncFile } from '../core/serviceGate';
+import * as fs from 'node:fs';
 
 const APP_ID = 'com.hani.taskreminder';
 const QUICK_SHORTCUT = 'Control+Alt+T';
@@ -48,6 +52,74 @@ if (!app.requestSingleInstanceLock()) {
 
   const settings = new SettingsStore(dataDir);
   const store = new TaskStore(dataDir, () => settings.get().defaultOffsets);
+
+  // Service Gate sync (v1.1). Tokens are encrypted with Windows DPAPI through safeStorage.
+  const secret: Secret = {
+    encrypt: (plain) => (safeStorage.isEncryptionAvailable() ? 'dpapi:' + safeStorage.encryptString(plain).toString('base64') : 'plain:' + plain),
+    decrypt: (stored) => (stored.startsWith('dpapi:') ? safeStorage.decryptString(Buffer.from(stored.slice(6), 'base64')) : stored.replace(/^plain:/, '')),
+  };
+  const sgUrl = () => process.env.TASKREMINDER_SG_URL || settings.get().serviceGate.url;
+  const sgAuth = new ServiceGateAuth({
+    file: path.join(dataDir, 'servicegate-auth.dat'),
+    secret,
+    openBrowser: async (url) => {
+      // Only ever open the sign-in page of the configured Service Gate host.
+      if (new URL(url).origin !== new URL(sgUrl()).origin) throw new Error('Unexpected sign-in address');
+      if (E2E) (globalThis as Record<string, unknown>).__sgAuthUrl = url;
+      else await shell.openExternal(url);
+    },
+    port: process.env.TASKREMINDER_SG_PORT ? Number(process.env.TASKREMINDER_SG_PORT) : undefined,
+  });
+  const sgClient = new ServiceGateSync({ url: sgUrl, auth: sgAuth, version: app.getVersion(), log: (l, m) => logger.log(l, m) });
+  let sgRunning: Promise<unknown> | null = null;
+
+  const sgSetState = (patch: Partial<ReturnType<typeof settings.get>['serviceGate']>) =>
+    settings.set({ serviceGate: { ...settings.get().serviceGate, ...patch } });
+
+  /** Sync file from a scheduled Claude task: applied when it changes (mtime), or on demand. */
+  let sgFileMtime = 0;
+  const sgFromFile = (file: string, force: boolean) => {
+    const st = fs.statSync(file);
+    if (!force && st.mtimeMs === sgFileMtime) return null;
+    const r = readSyncFile(fs.readFileSync(file, 'utf8'));
+    sgFileMtime = st.mtimeMs;
+    return { tasks: r.tasks, at: r.syncedAt ?? new Date(st.mtimeMs).toISOString(), via: 'file' };
+  };
+
+  const sgSync = async (force = false) => {
+    const sg = settings.get().serviceGate;
+    if (!sg.enabled && !sg.inboxFile) return null;
+    if (sgRunning) return sgRunning;
+    const run = (async () => {
+      try {
+        const r = sg.inboxFile
+          ? sgFromFile(sg.inboxFile, force)
+          : await sgClient.fetchMyTasks().then((x) => ({ tasks: x.tasks, at: new Date().toISOString(), via: x.tool }));
+        if (!r) return null; // sync file unchanged
+        const counts = store.applyRemote(r.tasks);
+        sgSetState({ lastSyncAt: r.at, lastError: null });
+        logger.log('info', `servicegate sync via ${r.via}: ${r.tasks.length} tasks, +${counts.added} ~${counts.updated} done${counts.closed}`);
+        if (counts.added + counts.updated + counts.closed > 0) onTasksChanged();
+        return { ...counts, total: r.tasks.length };
+      } catch (e) {
+        const err = e as NodeJS.ErrnoException;
+        const msg = err.code === 'ENOENT' ? 'The Service Gate sync file is not there yet. It appears after the first scheduled Claude sync.' : err.message;
+        sgSetState({ lastError: msg });
+        logger.log('warn', `servicegate sync failed: ${msg}`);
+        throw new Error(msg);
+      }
+    })();
+    // Cleared only after the run settles: a file sync finishes synchronously, before this line runs.
+    sgRunning = run.finally(() => {
+      sgRunning = null;
+    });
+    return sgRunning;
+  };
+
+  const sgStatus = () => {
+    const sg = settings.get().serviceGate;
+    return { ...sg, url: sgUrl(), signedIn: sgAuth.isSignedIn(), taskCount: store.list().filter((t) => t.source && t.status === 'open').length };
+  };
 
   const send = (channel: string, payload: unknown) => win?.webContents.send(channel, payload);
 
@@ -248,6 +320,34 @@ if (!app.requestSingleInstanceLock()) {
         return { count: tasks.length };
       },
       log: (level, message) => logger.log(level, message),
+      serviceGate: {
+        status: sgStatus,
+        connect: async () => {
+          await sgClient.connect();
+          sgSetState({ enabled: true, lastError: null });
+          await sgSync();
+          return sgStatus();
+        },
+        syncNow: async () => {
+          await sgSync(true);
+          return sgStatus();
+        },
+        useFile: async () => {
+          const p = await pickPath('open');
+          if (!p) return sgStatus();
+          readSyncFile(fs.readFileSync(p, 'utf8')); // refuse a wrong file before switching to it
+          sgFileMtime = 0;
+          sgSetState({ inboxFile: p, enabled: false, lastError: null });
+          await sgSync(true);
+          return sgStatus();
+        },
+        disconnect: () => {
+          sgAuth.clear();
+          sgFileMtime = 0;
+          sgSetState({ enabled: false, inboxFile: null, lastSyncAt: null, lastError: null });
+          return sgStatus();
+        },
+      },
       closeQuick: () => quick?.hide(),
     });
     createWindow();
@@ -270,7 +370,18 @@ if (!app.requestSingleInstanceLock()) {
     const last = settings.get().lastCheckedAt;
     scheduler.start(last ? Date.parse(last) : null);
     // ...and after the PC wakes up from sleep.
-    powerMonitor.on('resume', () => scheduler.tick());
+    powerMonitor.on('resume', () => {
+      scheduler.tick();
+      void sgSync().catch(() => {});
+    });
+    // Service Gate: sync shortly after start, then every intervalMin minutes (checked each minute).
+    setTimeout(() => void sgSync().catch(() => {}), E2E ? 1_000 : 15_000);
+    setInterval(() => {
+      const sg = settings.get().serviceGate;
+      const last = sg.lastSyncAt ? Date.parse(sg.lastSyncAt) : 0;
+      if (sg.inboxFile) void sgSync().catch(() => {}); // cheap: only reads the file when it changed
+      else if (sg.enabled && Date.now() - last >= sg.intervalMin * 60_000) void sgSync().catch(() => {});
+    }, 60_000);
     // Badge depends on the clock ("due within the hour"), so refresh it every minute.
     setInterval(refreshBadge, 60_000);
     refreshBadge();
@@ -296,6 +407,7 @@ if (!app.requestSingleInstanceLock()) {
       setDialogPath: (p: string | null) => ((globalThis as Record<string, unknown>).__nextDialogPath = p),
       hideWindow: () => win?.close(),
       isVisible: () => win?.isVisible() ?? false,
+      sgAuthUrl: () => (globalThis as Record<string, unknown>).__sgAuthUrl ?? null,
     };
   }
 }

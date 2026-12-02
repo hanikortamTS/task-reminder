@@ -3,6 +3,7 @@ import * as nodeFs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { NewTaskInput, Task, TaskFile, TaskPatch } from './types';
+import { mergeRemote, type MergeResult, type RemoteTask } from './serviceGate';
 import { newTaskSchema, parseOrThrow, taskFileSchema, taskPatchSchema, taskSchema, ValidationError } from './validation';
 
 export type Fs = Pick<typeof nodeFs, 'readFileSync' | 'writeFileSync' | 'renameSync' | 'copyFileSync' | 'existsSync' | 'mkdirSync' | 'openSync' | 'fsyncSync' | 'closeSync'>;
@@ -157,6 +158,16 @@ export class TaskStore {
   replaceAll(tasks: Task[]): void {
     this.tasks = tasks.map((t) => parseOrThrow(taskSchema, t));
     this.write();
+  }
+
+  /** Applies a Service Gate sync result (v1.1). Writes only if something changed. */
+  applyRemote(remote: RemoteTask[], now = new Date()): Omit<MergeResult, 'tasks'> {
+    const r = mergeRemote(this.tasks, remote, this.defaultOffsets(), now);
+    if (r.added + r.updated + r.closed > 0) {
+      this.tasks = r.tasks;
+      this.write();
+    }
+    return { added: r.added, updated: r.updated, closed: r.closed };
   }
 
   markFired(entries: { taskId: string; key: string }[]): void {

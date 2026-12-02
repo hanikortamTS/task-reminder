@@ -39,6 +39,11 @@ export function TaskRow({ task, now, selected, onSelect, onToggle }: Props) {
         <div className="row-meta" data-testid="task-meta">
           {text}
           {noReminder}
+          {task.source && (
+            <span className="sg-tag" data-testid="sg-tag" title={task.source.project ?? 'Service Gate'}>
+              SG{task.source.project ? ` · ${task.source.project.split(' · ')[0]}` : ''}
+            </span>
+          )}
         </div>
       </div>
       {task.priority && (

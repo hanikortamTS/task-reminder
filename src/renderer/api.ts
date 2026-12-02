@@ -12,6 +12,18 @@ export interface AppInfo {
   missed: string[];
 }
 
+export interface ServiceGateStatus {
+  enabled: boolean;
+  signedIn: boolean;
+  url: string;
+  intervalMin: number;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  inboxFile: string | null;
+  /** Open tasks that came from Service Gate. */
+  taskCount: number;
+}
+
 interface WindowApi {
   tasks: {
     list(): Promise<R<Task[]>>;
@@ -25,6 +37,13 @@ interface WindowApi {
   data: { export(): Promise<R<{ path: string; count: number } | null>>; import(): Promise<R<{ count: number } | null>> };
   app: { info(): Promise<R<AppInfo>>; log?(level: 'info' | 'warn' | 'error', message: string): Promise<R<void>> };
   quick: { close(): Promise<R<void>> };
+  serviceGate: {
+    status(): Promise<R<ServiceGateStatus>>;
+    connect(): Promise<R<ServiceGateStatus>>;
+    sync(): Promise<R<ServiceGateStatus>>;
+    useFile(): Promise<R<ServiceGateStatus>>;
+    disconnect(): Promise<R<ServiceGateStatus>>;
+  };
   onTasksChanged(cb: (tasks: Task[]) => void): () => void;
   onFocusTask(cb: (p: { id: string; fromReminder?: boolean }) => void): () => void;
   onMissed(cb: (p: { ids: string[] }) => void): () => void;

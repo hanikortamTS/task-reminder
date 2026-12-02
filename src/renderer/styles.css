@@ -48,6 +48,7 @@ ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: col
 .row.done .row-title { color: var(--muted); text-decoration: line-through; }
 .row-meta { font-size: 12px; color: var(--muted); }
 .row.overdue .row-meta { color: var(--danger); }
+.sg-tag { margin-left: 8px; padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--text); font-size: 11px; }
 .prio { background: var(--danger); color: var(--on-accent); border-radius: 50%; width: 18px; height: 18px; display: grid; place-items: center; font-weight: 700; font-size: 12px; }
 .empty { color: var(--muted); margin-top: 32px; }
 .details { width: 320px; border-left: 1px solid var(--border); padding: 20px; position: relative; background: var(--surface); display: flex; flex-direction: column; gap: 14px; }

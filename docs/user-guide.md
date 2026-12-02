@@ -29,6 +29,16 @@ Click a task. Everything saves by itself: title, deadline, reminders, priority, 
 ## Settings
 Sidebar → **Settings**: start with Windows on/off, default reminders, **Export tasks…** (save a backup file) and **Import tasks…** (replace your list with a file; asks first).
 
+## Service Gate tasks
+**Settings → Connect Service Gate.** Your browser opens the Service Gate sign-in page; sign in and approve. Task Reminder then adds every open task assigned to you in Service Gate (My tasks) and checks again every 15 minutes, or when you click **Sync now**.
+- A Service Gate due date becomes a deadline at 17:00 that day, with your default reminders. High and Critical tasks get the priority mark.
+- Synced tasks show an **SG · PRJ-…** tag. You can change their reminders, notes or deadline here; Task Reminder never changes anything in Service Gate.
+- When a task is closed in Service Gate, or no longer assigned to you, it moves to Done here. If Service Gate changes the due date, the new date wins and the task reopens.
+- Deleting a synced task here doesn't stick: the next sync adds it again. Tick it done instead.
+- **Disconnect** stops syncing and forgets the sign-in; the tasks stay.
+
+**If Service Gate says "This app is not supported"** (its administrator only allows certain apps), use the sync file instead: a scheduled Claude task reads your Service Gate tasks through the Service Gate connector in Claude and writes them to `C:\Claude\Reminder APP\servicegate-tasks.json`. In **Settings → Use a sync file from Claude…** pick that file once. Task Reminder picks up every new version within a minute; the same rules apply. **Stop syncing** goes back to normal.
+
 ## FAQ
 - **No notifications?** Check *Windows Settings → System → Notifications → Task Reminder* is on and Focus Assist / Do not disturb is off. The tray badge and "Due now" banner still show what's due.
 - **Where is my data?** `%APPDATA%\TaskReminder\tasks.json` (backup of the previous save: `tasks.bak.json`).
