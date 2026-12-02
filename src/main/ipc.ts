@@ -44,6 +44,7 @@ export interface IpcDeps {
     status: () => unknown;
     connect: () => Promise<unknown>;
     syncNow: () => Promise<unknown>;
+    useFile: () => Promise<unknown>;
     disconnect: () => unknown;
   };
   log: (level: 'info' | 'warn' | 'error', message: string) => void;
@@ -85,6 +86,7 @@ export function registerIpc(d: IpcDeps): void {
   ipcMain.handle('sg.status', () => wrap(d.serviceGate.status));
   ipcMain.handle('sg.connect', () => wrap(d.serviceGate.connect));
   ipcMain.handle('sg.sync', () => wrap(d.serviceGate.syncNow));
+  ipcMain.handle('sg.useFile', () => wrap(d.serviceGate.useFile));
   ipcMain.handle('sg.disconnect', () => wrap(d.serviceGate.disconnect));
   ipcMain.handle('app.log', (_e, level: unknown, message: unknown) =>
     wrap(() => {

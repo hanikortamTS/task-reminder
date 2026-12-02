@@ -25,6 +25,7 @@ const api = {
     status: () => invoke('sg.status'),
     connect: () => invoke('sg.connect'),
     sync: () => invoke('sg.sync'),
+    useFile: () => invoke('sg.useFile'),
     disconnect: () => invoke('sg.disconnect'),
   },
   onTasksChanged: (cb: (tasks: unknown) => void) => on('tasks.changed', cb),

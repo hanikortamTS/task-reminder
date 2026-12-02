@@ -1,6 +1,6 @@
 // v1.1 Service Gate sync: parsing, tool choice, merge rules (pure core).
 import { describe, it, expect } from 'vitest';
-import { dueToDeadline, findTaskArray, isClosed, mergeRemote, parseRemoteTasks, pickTasksTool, tasksToolArgs, toolResultPayload, type RemoteTask } from '../../src/core/serviceGate';
+import { readSyncFile, SyncFileError, SYNC_FILE_MAX_BYTES, dueToDeadline, findTaskArray, isClosed, mergeRemote, parseRemoteTasks, pickTasksTool, tasksToolArgs, toolResultPayload, type RemoteTask } from '../../src/core/serviceGate';
 import type { Task } from '../../src/core/types';
 
 // Shape copied from the Service Gate PMS "My tasks" response (values shortened).
@@ -117,5 +117,21 @@ describe('merging into my list', () => {
     expect(changedClosed).toMatchObject({ updated: 1, closed: 0 });
     const reopened = mergeRemote(r.tasks, [R({ status: 'open' })], [60, 0], NOW);
     expect(byId(reopened.tasks, 'r1').status).toBe('open');
+  });
+});
+
+describe('sync file from the scheduled Claude task', () => {
+  it('reads my tasks and the sync time', () => {
+    const r = readSyncFile(JSON.stringify({ source: 'servicegate', syncedAt: '2026-12-02T10:00:00+03:00', items: pms.items }));
+    expect(r.tasks.map((t) => t.id)).toEqual(['b245', '4da8', 'c456']);
+    expect(r.syncedAt).toBe('2026-12-02T07:00:00.000Z');
+    expect(readSyncFile('{"source":"servicegate","items":[]}')).toEqual({ tasks: [], syncedAt: null });
+  });
+  it('refuses anything that is not a Service Gate sync file, so a wrong file never closes my tasks', () => {
+    expect(() => readSyncFile('nope')).toThrow(SyncFileError);
+    expect(() => readSyncFile('{"items":[]}')).toThrow('not a Service Gate sync file');
+    expect(() => readSyncFile('{"source":"servicegate","items":{}}')).toThrow('not a Service Gate sync file');
+    expect(() => readSyncFile('[]')).toThrow('not a Service Gate sync file');
+    expect(() => readSyncFile(' '.repeat(SYNC_FILE_MAX_BYTES + 1))).toThrow('too large');
   });
 });

@@ -19,6 +19,7 @@ export interface ServiceGateStatus {
   intervalMin: number;
   lastSyncAt: string | null;
   lastError: string | null;
+  inboxFile: string | null;
   /** Open tasks that came from Service Gate. */
   taskCount: number;
 }
@@ -40,6 +41,7 @@ interface WindowApi {
     status(): Promise<R<ServiceGateStatus>>;
     connect(): Promise<R<ServiceGateStatus>>;
     sync(): Promise<R<ServiceGateStatus>>;
+    useFile(): Promise<R<ServiceGateStatus>>;
     disconnect(): Promise<R<ServiceGateStatus>>;
   };
   onTasksChanged(cb: (tasks: Task[]) => void): () => void;

@@ -221,3 +221,28 @@ export function mergeRemote(local: Task[], remote: RemoteTask[], defaultOffsets:
 
   return { tasks: out, added, updated, closed };
 }
+
+export const SYNC_FILE_MAX_BYTES = 2_000_000;
+
+export class SyncFileError extends Error {
+  readonly code = 'INVALID_SYNC_FILE';
+}
+
+/**
+ * Reads the sync file a scheduled Claude task writes from the Service Gate connector:
+ * `{ "source": "servicegate", "syncedAt": "<ISO>", "items": [ { id, title, dueDate, priority, status, project } ] }`.
+ * The file holds only my tasks. Anything else is refused, so a wrong file never closes my tasks.
+ */
+export function readSyncFile(text: string): { tasks: RemoteTask[]; syncedAt: string | null } {
+  if (text.length > SYNC_FILE_MAX_BYTES) throw new SyncFileError('The Service Gate sync file is too large.');
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new SyncFileError('The Service Gate sync file is not valid JSON.');
+  }
+  const o = obj(data);
+  if (!o || o.source !== 'servicegate' || !Array.isArray(o.items)) throw new SyncFileError('This is not a Service Gate sync file.');
+  const syncedAt = typeof o.syncedAt === 'string' && !Number.isNaN(Date.parse(o.syncedAt)) ? new Date(o.syncedAt).toISOString() : null;
+  return { tasks: parseRemoteTasks(o.items), syncedAt };
+}

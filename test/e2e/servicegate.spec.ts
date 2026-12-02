@@ -96,3 +96,38 @@ test('v1.1: a failed sign-in shows a message and leaves sync off', async () => {
   await expect(page.getByTestId('sg-error')).toContainText('Service Gate refused the sign-in (access_denied)');
   await expect(page.getByTestId('sg-connect')).toBeVisible();
 });
+
+test('v1.1: sync file from the scheduled Claude task: pick it once, changes are picked up, a wrong file is refused', async () => {
+  const file = path.join(dataDir, 'servicegate-tasks.json');
+  const write = (items: FakeTask[]) => fs.writeFileSync(file, JSON.stringify({ source: 'servicegate', syncedAt: new Date().toISOString(), items }));
+  const setDialog = (p: string) => app!.evaluate((_e, a) => ((globalThis as Record<string, unknown>).__nextDialogPath = a), p);
+  write([task('a', { title: 'F110 ABAP Enhancements' }), task('c', { status: 'done' })]);
+  const page = await launch();
+  await page.getByTestId('nav-settings').click();
+
+  const bad = path.join(dataDir, 'bad.json');
+  fs.writeFileSync(bad, '{"items":[]}');
+  await setDialog(bad);
+  await page.getByTestId('sg-use-file').click();
+  await expect(page.getByTestId('sg-error')).toContainText('not a Service Gate sync file');
+
+  await setDialog(file);
+  await page.getByTestId('sg-use-file').click();
+  await expect(page.getByTestId('sg-state')).toContainText('Syncing from the Claude sync file. 1 open task from Service Gate.');
+  await expect(page.getByTestId('sg-file')).toHaveText(file);
+  await page.getByTestId('nav-upcoming').click();
+  await expect(rows(page).first()).toContainText('F110 ABAP Enhancements');
+  await expect(rows(page).first().getByTestId('sg-tag')).toHaveText('SG · PRJ-0076');
+
+  write([task('a', { status: 'done' }), task('d', { title: 'Budget transfer workflow' })]);
+  await page.getByTestId('nav-settings').click();
+  await page.getByTestId('sg-sync').click();
+  await expect(page.getByTestId('sg-sync')).toHaveText('Sync now');
+  await page.getByTestId('nav-upcoming').click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText('Budget transfer workflow');
+
+  await page.getByTestId('nav-settings').click();
+  await page.getByTestId('sg-disconnect').click();
+  await expect(page.getByTestId('sg-use-file')).toBeVisible();
+});

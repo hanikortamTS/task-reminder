@@ -28,23 +28,29 @@ export function ServiceGatePanel() {
   };
 
   if (!st) return null;
-  const connected = st.enabled && st.signedIn;
+  const connected = !!st.inboxFile || (st.enabled && st.signedIn);
   return (
     <div className="field" data-testid="sg-panel">
       <span>Service Gate</span>
       {connected ? (
         <>
           <p className="small" data-testid="sg-state">
-            Connected. {st.taskCount} open task{st.taskCount === 1 ? '' : 's'} from Service Gate. Last sync: {when(st.lastSyncAt)}. Syncs every {st.intervalMin} minutes.
+            {st.inboxFile ? 'Syncing from the Claude sync file' : 'Connected'}. {st.taskCount} open task{st.taskCount === 1 ? '' : 's'} from Service Gate. Last sync: {when(st.lastSyncAt)}.{' '}
+            {st.inboxFile ? 'Picked up automatically when the file changes.' : `Syncs every ${st.intervalMin} minutes.`}
           </p>
           <div className="actions">
             <button data-testid="sg-sync" disabled={!!busy} onClick={() => void run('sync', () => api().serviceGate.sync())}>
               {busy === 'sync' ? 'Syncing…' : 'Sync now'}
             </button>
             <button data-testid="sg-disconnect" disabled={!!busy} onClick={() => void run('disconnect', () => api().serviceGate.disconnect())}>
-              Disconnect
+              {st.inboxFile ? 'Stop syncing' : 'Disconnect'}
             </button>
           </div>
+          {st.inboxFile && (
+            <p className="muted small" data-testid="sg-file">
+              {st.inboxFile}
+            </p>
+          )}
         </>
       ) : (
         <>
@@ -52,6 +58,9 @@ export function ServiceGatePanel() {
           <div className="actions">
             <button className="primary" data-testid="sg-connect" disabled={!!busy} onClick={() => void run('connect', () => api().serviceGate.connect())}>
               {busy === 'connect' ? 'Waiting for sign-in in your browser…' : 'Connect Service Gate'}
+            </button>
+            <button data-testid="sg-use-file" disabled={!!busy} onClick={() => void run('file', () => api().serviceGate.useFile())}>
+              Use a sync file from Claude…
             </button>
           </div>
         </>

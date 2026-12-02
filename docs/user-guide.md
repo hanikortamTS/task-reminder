@@ -37,6 +37,8 @@ Sidebar → **Settings**: start with Windows on/off, default reminders, **Export
 - Deleting a synced task here doesn't stick: the next sync adds it again. Tick it done instead.
 - **Disconnect** stops syncing and forgets the sign-in; the tasks stay.
 
+**If Service Gate says "This app is not supported"** (its administrator only allows certain apps), use the sync file instead: a scheduled Claude task reads your Service Gate tasks through the Service Gate connector in Claude and writes them to `C:\Claude\Reminder APP\servicegate-tasks.json`. In **Settings → Use a sync file from Claude…** pick that file once. Task Reminder picks up every new version within a minute; the same rules apply. **Stop syncing** goes back to normal.
+
 ## FAQ
 - **No notifications?** Check *Windows Settings → System → Notifications → Task Reminder* is on and Focus Assist / Do not disturb is off. The tray badge and "Due now" banner still show what's due.
 - **Where is my data?** `%APPDATA%\TaskReminder\tasks.json` (backup of the previous save: `tasks.bak.json`).

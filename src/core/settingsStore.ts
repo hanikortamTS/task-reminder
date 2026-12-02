@@ -13,6 +13,7 @@ const schema = z.object({
     intervalMin: z.number().int().min(5).max(1440),
     lastSyncAt: z.string().nullable(),
     lastError: z.string().nullable(),
+    inboxFile: z.string().nullable(),
   }).partial(),
 });
 

@@ -52,6 +52,8 @@ export interface ServiceGateSettings {
   intervalMin: number;
   lastSyncAt: string | null;
   lastError: string | null;
+  /** Sync file written by a scheduled Claude task (Service Gate connector), or null. */
+  inboxFile: string | null;
 }
 
 export const SERVICE_GATE_URL = 'https://ts-eportal.com/pms/mcp';
@@ -60,7 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   launchAtStartup: true,
   defaultOffsets: [60, 0],
   lastCheckedAt: null,
-  serviceGate: { enabled: false, url: SERVICE_GATE_URL, intervalMin: 15, lastSyncAt: null, lastError: null },
+  serviceGate: { enabled: false, url: SERVICE_GATE_URL, intervalMin: 15, lastSyncAt: null, lastError: null, inboxFile: null },
 };
 
 export interface NewTaskInput {

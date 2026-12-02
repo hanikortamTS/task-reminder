@@ -39,6 +39,14 @@ Service Gate sync (v1.1), in `settings.json` under `serviceGate`:
 | `url` | `https://ts-eportal.com/pms/mcp` | Service Gate MCP endpoint |
 | `intervalMin` | `15` | Minutes between automatic syncs (5–1440) |
 | `lastSyncAt`, `lastError` | — | Written by the app |
+| `inboxFile` | `null` | Sync file written by a scheduled Claude task; when set, it replaces the direct connection |
+
+Sync file format (only my tasks; anything else is refused, max 2 MB):
+```json
+{ "source": "servicegate", "syncedAt": "2026-12-02T10:00:00+03:00",
+  "items": [ { "id": "ab46…", "title": "PO 9200000071 items 70 and 90", "dueDate": "2026-12-06",
+               "priority": "medium", "status": "open", "project": { "code": "PRJ-0076", "name": "…" } } ] }
+```
 
 Sign-in: OAuth 2.1 authorization code with PKCE in the system browser, dynamic client registration, redirect to `http://127.0.0.1:47823/callback` (the port must be free during sign-in). Only `tasks.read account.read` is requested. The app finds the read-only tasks tool on the MCP server by itself and logs the tool names it saw in `logs\main.log`.
 

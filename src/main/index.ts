@@ -15,6 +15,8 @@ import { registerIpc } from './ipc';
 import { appIcon } from './icons';
 import { ServiceGateAuth, type Secret } from './serviceGateAuth';
 import { ServiceGateSync } from './serviceGateSync';
+import { readSyncFile } from '../core/serviceGate';
+import * as fs from 'node:fs';
 
 const APP_ID = 'com.hani.taskreminder';
 const QUICK_SHORTCUT = 'Control+Alt+T';
@@ -74,28 +76,44 @@ if (!app.requestSingleInstanceLock()) {
   const sgSetState = (patch: Partial<ReturnType<typeof settings.get>['serviceGate']>) =>
     settings.set({ serviceGate: { ...settings.get().serviceGate, ...patch } });
 
-  const sgSync = async () => {
-    if (!settings.get().serviceGate.enabled) return null;
+  /** Sync file from a scheduled Claude task: applied when it changes (mtime), or on demand. */
+  let sgFileMtime = 0;
+  const sgFromFile = (file: string, force: boolean) => {
+    const st = fs.statSync(file);
+    if (!force && st.mtimeMs === sgFileMtime) return null;
+    const r = readSyncFile(fs.readFileSync(file, 'utf8'));
+    sgFileMtime = st.mtimeMs;
+    return { tasks: r.tasks, at: r.syncedAt ?? new Date(st.mtimeMs).toISOString(), via: 'file' };
+  };
+
+  const sgSync = async (force = false) => {
+    const sg = settings.get().serviceGate;
+    if (!sg.enabled && !sg.inboxFile) return null;
     if (sgRunning) return sgRunning;
     const run = (async () => {
       try {
-        const r = await sgClient.fetchMyTasks();
+        const r = sg.inboxFile
+          ? sgFromFile(sg.inboxFile, force)
+          : await sgClient.fetchMyTasks().then((x) => ({ tasks: x.tasks, at: new Date().toISOString(), via: x.tool }));
+        if (!r) return null; // sync file unchanged
         const counts = store.applyRemote(r.tasks);
-        sgSetState({ lastSyncAt: new Date().toISOString(), lastError: null });
-        logger.log('info', `servicegate sync via ${r.tool}: ${r.tasks.length} tasks, +${counts.added} ~${counts.updated} done${counts.closed}`);
+        sgSetState({ lastSyncAt: r.at, lastError: null });
+        logger.log('info', `servicegate sync via ${r.via}: ${r.tasks.length} tasks, +${counts.added} ~${counts.updated} done${counts.closed}`);
         if (counts.added + counts.updated + counts.closed > 0) onTasksChanged();
         return { ...counts, total: r.tasks.length };
       } catch (e) {
-        const msg = (e as Error).message;
+        const err = e as NodeJS.ErrnoException;
+        const msg = err.code === 'ENOENT' ? 'The Service Gate sync file is not there yet. It appears after the first scheduled Claude sync.' : err.message;
         sgSetState({ lastError: msg });
         logger.log('warn', `servicegate sync failed: ${msg}`);
-        throw e;
-      } finally {
-        sgRunning = null;
+        throw new Error(msg);
       }
     })();
-    sgRunning = run;
-    return run;
+    // Cleared only after the run settles: a file sync finishes synchronously, before this line runs.
+    sgRunning = run.finally(() => {
+      sgRunning = null;
+    });
+    return sgRunning;
   };
 
   const sgStatus = () => {
@@ -311,12 +329,22 @@ if (!app.requestSingleInstanceLock()) {
           return sgStatus();
         },
         syncNow: async () => {
-          await sgSync();
+          await sgSync(true);
+          return sgStatus();
+        },
+        useFile: async () => {
+          const p = await pickPath('open');
+          if (!p) return sgStatus();
+          readSyncFile(fs.readFileSync(p, 'utf8')); // refuse a wrong file before switching to it
+          sgFileMtime = 0;
+          sgSetState({ inboxFile: p, enabled: false, lastError: null });
+          await sgSync(true);
           return sgStatus();
         },
         disconnect: () => {
           sgAuth.clear();
-          sgSetState({ enabled: false, lastSyncAt: null, lastError: null });
+          sgFileMtime = 0;
+          sgSetState({ enabled: false, inboxFile: null, lastSyncAt: null, lastError: null });
           return sgStatus();
         },
       },
@@ -351,7 +379,8 @@ if (!app.requestSingleInstanceLock()) {
     setInterval(() => {
       const sg = settings.get().serviceGate;
       const last = sg.lastSyncAt ? Date.parse(sg.lastSyncAt) : 0;
-      if (sg.enabled && Date.now() - last >= sg.intervalMin * 60_000) void sgSync().catch(() => {});
+      if (sg.inboxFile) void sgSync().catch(() => {}); // cheap: only reads the file when it changed
+      else if (sg.enabled && Date.now() - last >= sg.intervalMin * 60_000) void sgSync().catch(() => {});
     }, 60_000);
     // Badge depends on the clock ("due within the hour"), so refresh it every minute.
     setInterval(refreshBadge, 60_000);
